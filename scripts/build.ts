@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { readdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { root, renderPage } from "./site/index";
 
@@ -35,6 +35,23 @@ try {
   // Bun переписывает ссылки на ассеты в разметке, но не трогает url() в style-атрибутах —
   // подменяем public/... на файлы из dist, а недостающие докидываем туда сами.
   const distFiles = await readdir(dist);
+  const publicDir = resolve(root, "public");
+
+  // Bun bundles assets in normal HTML attributes, but not absolute URLs in metadata.
+  // Copy only explicitly referenced public assets, preserving their /public/... URL.
+  const referencedPublicAssets = new Set<string>();
+  for (const match of html.matchAll(/https?:\/\/[^/"'\s]+\/public\/([^"'?#\s]+)/g)) {
+    referencedPublicAssets.add(match[1]!);
+  }
+  for (const relative of referencedPublicAssets) {
+    const source = resolve(publicDir, relative);
+    if (!source.startsWith(`${publicDir}/`)) throw new Error(`Invalid public asset path: ${relative}`);
+    if (!(await Bun.file(source).exists())) throw new Error(`Referenced public asset not found: public/${relative}`);
+    const destination = resolve(dist, "public", relative);
+    await mkdir(resolve(destination, ".."), { recursive: true });
+    await Bun.write(destination, Bun.file(source));
+  }
+
   const rewriteAsset = async (rawPath: string): Promise<string> => {
     const rel = rawPath.replace(/^\.?\/+/, "");
     if (!rel.startsWith("public/")) return rawPath;

@@ -40,7 +40,7 @@ const server = Bun.serve({
   async fetch(req) {
     const path = decodeURIComponent(new URL(req.url).pathname);
     const file = resolve(root, `.${path}`);
-    if (!file.startsWith(root)) return new Response("Forbidden", { status: 403 });
+    if (!file.startsWith(`${root}/`)) return new Response("Forbidden", { status: 403 });
     if (await Bun.file(file).exists()) return new Response(Bun.file(file));
     return new Response("Not found", { status: 404 });
   },
